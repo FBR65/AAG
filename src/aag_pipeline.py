@@ -116,6 +116,16 @@ Provide a helpful and accurate response."""
         try:
             start_time = time.time()
 
+            if not file_paths:
+                return {
+                    "success": False,
+                    "message": "No documents provided",
+                    "chunks_processed": 0,
+                    "rag_success": False,
+                    "kag_success": False,
+                    "processing_time": 0,
+                }
+
             # Process documents
             chunks = self.document_processor.process_files(file_paths)
 
@@ -124,6 +134,9 @@ Provide a helpful and accurate response."""
                     "success": False,
                     "message": "No documents could be processed",
                     "chunks_processed": 0,
+                    "rag_success": False,
+                    "kag_success": False,
+                    "processing_time": 0,
                 }
 
             # Add to RAG pipeline
@@ -132,8 +145,13 @@ Provide a helpful and accurate response."""
             # Extract document information for KAG
             documents_for_kag = []
             for chunk in chunks:
+                # Create unique document ID for KUZU (different from RAG chunk ID)
+                # Use UUID to ensure uniqueness across all documents
+                unique_id = str(uuid.uuid4())
+                doc_id = f"doc_{unique_id}"
+
                 doc_info = {
-                    "id": chunk.chunk_id,
+                    "id": doc_id,
                     "content": chunk.content,
                     "title": chunk.metadata.get("source", "Unknown"),
                     "file_type": chunk.metadata.get("file_type", "unknown"),
@@ -175,6 +193,16 @@ Provide a helpful and accurate response."""
         try:
             start_time = time.time()
 
+            if not uploaded_files:
+                return {
+                    "success": False,
+                    "message": "No documents provided",
+                    "chunks_processed": 0,
+                    "rag_success": False,
+                    "kag_success": False,
+                    "processing_time": 0,
+                }
+
             # Process uploaded files
             chunks = self.document_processor.process_uploaded_files(uploaded_files)
 
@@ -183,6 +211,9 @@ Provide a helpful and accurate response."""
                     "success": False,
                     "message": "No documents could be processed",
                     "chunks_processed": 0,
+                    "rag_success": False,
+                    "kag_success": False,
+                    "processing_time": 0,
                 }
 
             # Add to RAG pipeline
@@ -191,8 +222,13 @@ Provide a helpful and accurate response."""
             # Extract document information for KAG
             documents_for_kag = []
             for chunk in chunks:
+                # Create unique document ID for KUZU (different from RAG chunk ID)
+                # Use UUID to ensure uniqueness across all documents
+                unique_id = str(uuid.uuid4())
+                doc_id = f"doc_{unique_id}"
+
                 doc_info = {
-                    "id": chunk.chunk_id,
+                    "id": doc_id,
                     "content": chunk.content,
                     "title": chunk.metadata.get("source", "Unknown"),
                     "file_type": chunk.metadata.get("file_type", "unknown"),
@@ -205,7 +241,12 @@ Provide a helpful and accurate response."""
 
             # Update session
             if session_id and session_id in self.sessions:
-                file_names = [getattr(f, "name", str(f)) for f in uploaded_files]
+                file_names = []
+                for f in uploaded_files:
+                    if hasattr(f, "name"):
+                        file_names.append(f.name)
+                    else:
+                        file_names.append(str(f))
                 self.sessions[session_id]["documents_processed"].extend(file_names)
                 self.sessions[session_id]["last_activity"] = datetime.now()
 
@@ -226,6 +267,9 @@ Provide a helpful and accurate response."""
                 "success": False,
                 "message": f"Error processing documents: {e}",
                 "chunks_processed": 0,
+                "rag_success": False,
+                "kag_success": False,
+                "processing_time": 0,
             }
 
     def query(
@@ -273,11 +317,11 @@ Provide a helpful and accurate response."""
             # Get response from LLM
             response = self.client.chat_completion(
                 [{"role": "user", "content": prompt}],
-                model=settings.default_model,
+                model=settings.DEFAULT_MODEL,
                 temperature=0.7,
             )
 
-            response_text = response.choices[0].message.content
+            response_text = response.choices[0]["message"]["content"]
 
             # Update CAG with conversation
             self.cag_pipeline.update_context(session_id, question, response_text)
@@ -298,7 +342,7 @@ Provide a helpful and accurate response."""
                 kag_context=kag_context,
                 metadata={
                     "session_id": session_id,
-                    "model": settings.default_model,
+                    "model": settings.DEFAULT_MODEL,
                     "rag_limit": rag_limit,
                     "kag_limit": kag_limit,
                     "processing_time": processing_time,

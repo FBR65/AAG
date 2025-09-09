@@ -75,7 +75,7 @@ class QdrantManager:
                 embedding = self.embedder.embed_query(chunk.content)
 
                 point = models.PointStruct(
-                    id=uuid.uuid5(uuid.NAMESPACE_DNS, chunk.chunk_id),
+                    id=str(uuid.uuid5(uuid.NAMESPACE_DNS, chunk.chunk_id)),
                     vector=embedding,
                     payload={
                         "content": chunk.content,

@@ -30,14 +30,13 @@ class AAGFrontend:
 
         with gr.Blocks(
             theme=self.theme,
-            title=settings.gradio_title,
-            description=settings.gradio_description,
+            title=settings.GRADIO_TITLE,
         ) as self.interface:
             # Header
             gr.Markdown(f"""
-            # {settings.gradio_title}
+            # {settings.GRADIO_TITLE}
             
-            {settings.gradio_description}
+            {settings.GRADIO_DESCRIPTION}
             
             ---
             """)
@@ -71,9 +70,7 @@ class AAGFrontend:
                         )
 
                         # Statistics
-                        stats_output = gr.JSON(
-                            label="Verarbeitungsstatistik", interactive=False
-                        )
+                        stats_output = gr.JSON(label="Verarbeitungsstatistik")
 
                         # Process function
                         process_button.click(
@@ -134,9 +131,7 @@ class AAGFrontend:
 
                                 # System info
                                 with gr.Accordion("ℹ️ System-Informationen", open=False):
-                                    system_info = gr.JSON(
-                                        label="System Status", interactive=False
-                                    )
+                                    system_info = gr.JSON(label="System Status")
 
                         # Clear button
                         clear_button = gr.Button("🗑️ Chat leeren", variant="secondary")
@@ -195,17 +190,29 @@ class AAGFrontend:
             if not files:
                 return "Keine Dateien ausgewählt.", {}
 
+            # Debug logging
+            print(f"DEBUG: Frontend.process_documents called with:")
+            print(f"  - files: {files}")
+            print(f"  - files type: {type(files)}")
+            print(f"  - files length: {len(files) if files else 0}")
+            print(f"  - current_session: {self.current_session}")
+
             # Process files
             result = self.aag_pipeline.process_uploaded_files(
                 files, self.current_session
             )
 
+            # Debug logging
+            print(f"DEBUG: AAGPipeline result:")
+            print(f"  - result: {result}")
+            print(f"  - result type: {type(result)}")
+
             if result["success"]:
                 status_msg = f"""
-✅ Erfolgreich verarbeitet:
+ERFOLGREICH verarbeitet:
 - {result["chunks_processed"]} Dokument-Chunks
-- RAG: {"✅" if result["rag_success"] else "❌"}
-- KAG: {"✅" if result["kag_success"] else "❌"}
+- RAG: {"ERFOLGREICH" if result["rag_success"] else "FEHLER"}
+- KAG: {"ERFOLGREICH" if result["kag_success"] else "FEHLER"}
 - Verarbeitungszeit: {result["processing_time"]:.2f}s
                 """
 
@@ -219,10 +226,18 @@ class AAGFrontend:
 
                 return status_msg, stats
             else:
-                return f"❌ Fehler: {result['message']}", {}
+                error_msg = f"FEHLER: {result['message']}"
+                print(f"DEBUG: {error_msg}")
+                print(f"DEBUG: Result details: {result}")
+                return error_msg, {}
 
         except Exception as e:
-            return f"❌ Fehler bei der Verarbeitung: {str(e)}", {}
+            error_msg = f"FEHLER bei der Verarbeitung: {str(e)}"
+            print(f"DEBUG: Exception in frontend: {e}")
+            import traceback
+
+            print(f"DEBUG: Full traceback: {traceback.format_exc()}")
+            return error_msg, {}
 
     def process_query(self, query):
         """Process user query"""
@@ -250,7 +265,7 @@ class AAGFrontend:
             )
 
         except Exception as e:
-            error_msg = f"❌ Fehler bei der Anfrage: {str(e)}"
+            error_msg = f"FEHLER bei der Anfrage: {str(e)}"
             self.chat_history.append((query, error_msg))
 
             return (self.chat_history, "", "", "", self.get_system_info())
@@ -281,7 +296,6 @@ class AAGFrontend:
             server_port=server_port,
             share=share,
             show_error=True,
-            show_tips=True,
         )
 
 

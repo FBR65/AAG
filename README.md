@@ -131,7 +131,7 @@ Die Konfiguration erfolgt in `config/settings.py`:
 ```python
 # Ollama Einstellungen
 OLLAMA_BASE_URL = "http://localhost:11434/v1/"
-DEFAULT_MODEL = "llama3.2:latest"
+DEFAULT_MODEL = "qen2.5:latest"
 
 # Qdrant Einstellungen
 QDRANT_HOST = "localhost"

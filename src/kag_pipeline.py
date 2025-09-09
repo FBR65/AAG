@@ -65,14 +65,19 @@ class KUZUManager:
     def _setup_schema(self):
         """Setup knowledge graph schema"""
         try:
-            # Check if tables already exist
+            # Check if Document table exists
             try:
-                result = self.conn.execute("MATCH (n) RETURN count(n) as count")
+                result = self.conn.execute(
+                    "MATCH (d:Document) RETURN count(d) as count"
+                )
                 # Wenn die Abfrage erfolgreich ist, existieren bereits Tabellen
-                print("KUZU schema already exists")
-                return
+                # Check if we get any results
+                for row in result:
+                    if row[0] > 0:
+                        print("KUZU schema already exists")
+                        return
             except:
-                # Tabellen existieren noch, erstelle sie
+                # Document table doesn't exist, create all tables
                 pass
 
             # Create Document node table
@@ -137,6 +142,10 @@ class KUZUManager:
     ) -> bool:
         """Add document to knowledge graph"""
         try:
+            import datetime
+
+            current_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
             self.conn.execute(
                 """
                 CREATE (:Document {
@@ -144,7 +153,7 @@ class KUZUManager:
                     title: $title,
                     content: $content,
                     file_type: $file_type,
-                    created_time: timestamp(),
+                    created_time: timestamp($created_time),
                     source_file: $source_file
                 })
             """,
@@ -153,6 +162,7 @@ class KUZUManager:
                     "title": title,
                     "content": content,
                     "file_type": file_type,
+                    "created_time": current_time,
                     "source_file": source_file,
                 },
             )
@@ -205,22 +215,45 @@ class KUZUManager:
     ) -> bool:
         """Add relationship to knowledge graph"""
         try:
+            # First check if nodes exist
+            check_start = self.conn.execute(
+                "MATCH (n) WHERE n.id = $id RETURN count(n) as count",
+                {"id": start_node},
+            )
+            check_end = self.conn.execute(
+                "MATCH (n) WHERE n.id = $id RETURN count(n) as count", {"id": end_node}
+            )
+
+            # Extract results properly - KUZU returns a QueryResult object that needs to be iterated
+            start_count = 0
+            for row in check_start:
+                start_count = row[0]
+                break
+
+            end_count = 0
+            for row in check_end:
+                end_count = row[0]
+                break
+
+            if start_count == 0 or end_count == 0:
+                raise Exception(
+                    f"Start node exists: {start_count}, End node exists: {end_count}"
+                )
+
             self.conn.execute(
                 """
-                CREATE (:Entity {id: $start_id})-[:CONTAINS {
-                    id: $rel_id,
+                MATCH (start_node), (end_node)
+                WHERE start_node.id = $start_id AND end_node.id = $end_id
+                CREATE (start_node)-[:CONTAINS {
                     relation_type: $rel_type,
-                    weight: $weight,
-                    properties: $properties
-                }]->(:Entity {id: $end_id})
+                    weight: $weight
+                }]->(end_node)
             """,
                 {
-                    "rel_id": rel_id,
                     "start_id": start_node,
                     "end_id": end_node,
                     "rel_type": rel_type,
                     "weight": weight,
-                    "properties": json.dumps(properties or {}),
                 },
             )
             return True
@@ -339,7 +372,7 @@ class KUZUManager:
                 end_node = row[1]
 
                 relationship = Relationship(
-                    id=rel["id"],
+                    id=f"{entity_id}_to_{end_node['id']}",
                     start_node=entity_id,
                     end_node=end_node["id"],
                     type=rel["relation_type"],
@@ -448,21 +481,33 @@ class KUZUManager:
 
             # Count nodes
             doc_count = self.conn.execute("MATCH (d:Document) RETURN count(d) as count")
-            stats["documents"] = doc_count[0][0]
+            stats["documents"] = 0
+            for row in doc_count:
+                stats["documents"] = row[0]
+                break
 
             entity_count = self.conn.execute(
                 "MATCH (e:Entity) RETURN count(e) as count"
             )
-            stats["entities"] = entity_count[0][0]
+            stats["entities"] = 0
+            for row in entity_count:
+                stats["entities"] = row[0]
+                break
 
             concept_count = self.conn.execute(
                 "MATCH (c:Concept) RETURN count(c) as count"
             )
-            stats["concepts"] = concept_count[0][0]
+            stats["concepts"] = 0
+            for row in concept_count:
+                stats["concepts"] = row[0]
+                break
 
             # Count relationships
             rel_count = self.conn.execute("MATCH ()-[]->() RETURN count(*) as count")
-            stats["relationships"] = rel_count[0][0]
+            stats["relationships"] = 0
+            for row in rel_count:
+                stats["relationships"] = row[0]
+                break
 
             return stats
 

@@ -281,25 +281,67 @@ class DocumentProcessor:
 
     def process_uploaded_files(self, uploaded_files) -> List[DocumentChunk]:
         """Process uploaded files (for web interface)"""
+        print(f"DEBUG: DocumentProcessor.process_uploaded_files called")
+        print(f"DEBUG: uploaded_files: {uploaded_files}")
+        print(f"DEBUG: uploaded_files type: {type(uploaded_files)}")
+        print(
+            f"DEBUG: uploaded_files length: {len(uploaded_files) if uploaded_files else 0}"
+        )
+
         all_chunks = []
+
+        if not uploaded_files:
+            print("DEBUG: No uploaded files provided")
+            return all_chunks
 
         # Create temporary directory
         with tempfile.TemporaryDirectory() as temp_dir:
+            print(f"DEBUG: Created temp directory: {temp_dir}")
+
             for uploaded_file in uploaded_files:
                 try:
+                    print(f"DEBUG: Processing file: {uploaded_file.name}")
+                    print(f"DEBUG: File type: {type(uploaded_file)}")
+
                     # Save uploaded file to temp directory
                     temp_path = os.path.join(temp_dir, uploaded_file.name)
+                    print(f"DEBUG: Saving to: {temp_path}")
+
+                    # Handle different types of uploaded files
+                    if hasattr(uploaded_file, "getbuffer"):
+                        # Standard file object with getbuffer method
+                        file_content = uploaded_file.getbuffer().getvalue()
+                    elif hasattr(uploaded_file, "name"):
+                        # Gradio NamedString or similar
+                        file_content = uploaded_file.name
+                        # If it's a path, read the file directly
+                        if os.path.exists(file_content):
+                            with open(file_content, "rb") as f:
+                                file_content = f.read()
+                        else:
+                            raise Exception(f"File not found: {file_content}")
+                    else:
+                        # Fallback: try to read as bytes
+                        file_content = uploaded_file
+
                     with open(temp_path, "wb") as f:
-                        f.write(uploaded_file.getbuffer())
+                        f.write(file_content)
+
+                    print(f"DEBUG: File saved successfully")
 
                     # Process the file
                     chunks = self.process_file(temp_path, uploaded_file.name)
+                    print(f"DEBUG: Generated {len(chunks)} chunks")
                     all_chunks.extend(chunks)
 
                 except Exception as e:
-                    print(f"Warning: Failed to process {uploaded_file.name}: {e}")
+                    print(f"DEBUG: Exception processing {uploaded_file.name}: {e}")
+                    import traceback
+
+                    print(f"DEBUG: Full traceback: {traceback.format_exc()}")
                     continue
 
+        print(f"DEBUG: Total chunks generated: {len(all_chunks)}")
         return all_chunks
 
     def get_file_info(self, file_path: str) -> Dict[str, Any]:

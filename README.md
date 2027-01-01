@@ -230,4 +230,4 @@ Logs werden im `logs/` Verzeichnis gespeichert.
 
 ## Lizenz
 
-Dieses Projekt ist unter der AGPLv3-Lizenz lizenziert.
+Dieses Projekt ist unter der MIT-Lizenz lizenziert.
